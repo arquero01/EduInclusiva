@@ -2,31 +2,45 @@
 
 **ODS:** 4 (Educación de calidad) y 10 (Reducción de las desigualdades): igualdad y acceso a la educación.
 
-Plataforma web que conecta estudiantes con tutores voluntarios para agendar tutorías accesibles.
-La aplicación integrada usa una interfaz accesible, una API REST con autenticación y autorización, y MongoDB. La implementación conserva también los archivos de la entrega reciente en la raíz (`app.js`, `Contraste.js`, `index.html` y `Pruebas_funcionales`).
+Plataforma web que conecta estudiantes con tutores voluntarios para agendar tutorías accesibles. Consta de:
+
+- **`frontend/`**: cliente web accesible (HTML, CSS y JavaScript sin librerías) que cumple los principios **Perceptible** y **Operable** de WCAG 2.2.
+- **`backend/`**: API REST con **Node.js, Express y MongoDB (Mongoose)**, con **autenticación JWT**, **OAuth 2.0 con Google** (opcional) y **autorización por roles y por propiedad del recurso**. Sigue la guía del curso [`Auth_JWT_OAuth.md`](https://github.com/dfloaizab/WebProgramming/blob/main/2026B/Unidad%203/Auth_JWT_OAuth.md).
+
+```
+Navegador ──(HTML/CSS/JS)──┐
+                           ▼
+        backend/ (Express) ── sirve la página y la API /api/* ── MongoDB Atlas
+                 ▲
+   Authorization: Bearer <JWT> en cada petición
+```
+
+La misma API sirve la página, así que en producción hay **una sola URL** (sin problemas de CORS).
 
 ---
 
-## Cómo ejecutarla
+## Cómo ejecutarla en su computador o en Codespaces
 
-Requisitos: Node.js 20 o superior y MongoDB (local o Atlas).
+Requisitos: **Node.js 20 o superior** y una base de datos **MongoDB** (recomendado: el clúster gratuito de MongoDB Atlas que ya usan en el curso).
 
 ```bash
 cd backend
-cp .env.example .env
+cp .env.example .env        # luego edite .env: MONGODB_URI y JWT_SECRET
 npm install
-npm run dev
+npm run dev                 # o: npm start
 ```
 
-En Windows PowerShell, usa `Copy-Item .env.example .env` y `npm.cmd install` / `npm.cmd run dev` para crear el archivo de entorno e iniciar el servidor. Configura `MONGODB_URI` y `JWT_SECRET` en `backend/.env`.
+Abra **http://localhost:3000**. Si la base de datos está vacía, se cargan automáticamente las cuentas de demostración.
 
-Abre http://localhost:3000. Express sirve `frontend/` y la API bajo `/api`, así que la interfaz autenticada y el backend usan el mismo origen. `backend/.env` y la base de datos local nunca se incluyen en el repositorio.
-
-Para generar un secreto JWT:
+Para generar un `JWT_SECRET` robusto:
 
 ```bash
 node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"
 ```
+
+**¿En Windows con PowerShell?** Use `Copy-Item .env.example .env` en lugar de `cp`, y `npm.cmd install` / `npm.cmd run dev` si PowerShell bloquea `npm`. En Git Bash funcionan los comandos de arriba tal cual.
+
+**¿Usan Live Server?** También funciona: abra `frontend/index.html` con Live Server (puerto 5500) y deje la API corriendo en el puerto 3000. La página detecta el puerto 5500 y llama a `http://localhost:3000/api`. El origen ya está permitido en `CLIENT_URL`.
 
 ### Cuentas de demostración (contraseña: `Demo1234`)
 
@@ -36,15 +50,17 @@ node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"
 | Tutor | `carlos@eduinclusiva.co` |
 | Administrador | `admin@eduinclusiva.co` |
 
-También se puede crear una cuenta nueva desde **Ingresar o registrarse**. Los datos se guardan en MongoDB; `sessionStorage` solo conserva el token de sesión en la pestaña actual.
+Para borrar todo y volver a cargarlas: `npm run seed` (dentro de `backend/`).
 
-## Autenticación accesible (WCAG 2.2, 3.3.8)
+---
 
-- El inicio de sesión usa correo y contraseña sin CAPTCHA ni pruebas de memoria o reconocimiento.
-- Los campos usan `autocomplete="email"`, `current-password` y `new-password`; no se bloquea pegar ni usar gestores de contraseñas.
+## Autenticación accesible (WCAG 2.2, criterio 3.3.8)
+
+- El inicio de sesión usa correo y contraseña, sin CAPTCHA ni pruebas de memoria o reconocimiento.
+- Los campos usan `autocomplete="email"`, `current-password` y `new-password`. No se bloquea pegar ni usar gestores de contraseñas.
 - Los botones **Mostrar contraseña** permiten revisar lo escrito y comunican su estado con `aria-pressed`.
-- El formulario explica que se puede pegar o autocompletar la contraseña; los errores se anuncian y se asocian a sus campos.
-- El servidor almacena contraseñas con bcrypt, entrega JWT de duración limitada, limita intentos de inicio de sesión y protege las rutas según rol.
+- El formulario explica que se puede pegar o autocompletar la contraseña. Los errores se anuncian y quedan asociados a su campo.
+- El servidor guarda las contraseñas con bcrypt, entrega JWT de duración limitada, limita los intentos de inicio de sesión y protege las rutas según el rol.
 
 ---
 
@@ -52,34 +68,183 @@ También se puede crear una cuenta nueva desde **Ingresar o registrarse**. Los d
 
 | # | Funcionalidad | Dónde está |
 |---|---|---|
-| 1 | Registro e inicio de sesión (estudiantes y tutores) | Vista **Ingresar o registrarse** |
-| 2 | Creación y edición de perfil académico | Vista **Mi perfil académico** (nivel, materias, biografía y necesidades de accesibilidad) |
-| 3 | Publicación de disponibilidad horaria | Vista **Mi disponibilidad** (rol tutor): publicar y eliminar horarios |
-| 4 | Sistema básico de agendamiento de tutorías | Vista **Agendar tutoría** (rol estudiante): filtros, confirmación y cancelación |
-| 5 | Sistema de mensajería interna simple | Vista **Mensajes**: conversaciones entre estudiantes, tutores y administración |
-| 6 | Panel administrativo para gestión de usuarios | Vista **Panel administrativo**: estadísticas, búsqueda, filtro por rol, suspender/reactivar |
-| 7 | Historial de tutorías realizadas | Vista **Historial de tutorías**: resumen, filtro por estado y "marcar como realizada" |
-| + | Búsqueda de usuarios | Vista **Buscar usuarios**: busca por nombre o materia (no importan tildes ni mayúsculas) y filtra por rol. El perfil muestra los horarios del tutor con botón para agendar y un botón para enviar mensaje. Las necesidades de accesibilidad de un estudiante solo las ven sus tutores y la administración |
+| 1 | Registro e inicio de sesión (estudiantes y tutores) | **Ingresar o registrarse**: correo y contraseña con JWT, o **Continuar con Google** |
+| 2 | Creación y edición de perfil académico | **Mi perfil académico**: nivel, materias, biografía, necesidades de accesibilidad y **cambio de contraseña** |
+| 3 | Publicación de disponibilidad horaria | **Mi disponibilidad** (tutor): publicar y eliminar horarios |
+| 4 | Sistema básico de agendamiento de tutorías | **Agendar tutoría** (estudiante): filtros, confirmación y cancelación |
+| 5 | Sistema de mensajería interna simple | **Mensajes**: los mensajes nuevos llegan solos mientras la conversación está abierta |
+| 6 | Panel administrativo para gestión de usuarios | **Panel administrativo**: estadísticas, búsqueda, filtro por rol, suspender y reactivar |
+| 7 | Historial de tutorías realizadas | **Historial de tutorías**: resumen, filtro por estado y "Marcar realizada" |
+| + | Búsqueda de usuarios | **Buscar usuarios**: por nombre o materia, sin importar tildes; perfil con horarios para agendar y botón para enviar mensaje |
 
-El menú muestra solo las vistas permitidas para cada rol.
+El menú muestra solo las vistas de cada rol, pero **quien decide es la API**: aunque alguien modifique la página, el servidor responde 401 o 403.
 
-**Varias pestañas a la vez:** la sesión es propia de cada pestaña, así que se puede tener un tutor en una y un estudiante en otra. Si un tutor publica un horario, la pestaña del estudiante muestra el aviso "Hay información nueva" con un botón **Actualizar vista**, sin mover el foco. Los mensajes nuevos aparecen en vivo en la conversación abierta.
+---
+
+## Autenticación y autorización (según la guía del curso)
+
+### Cómo funciona
+
+1. `POST /api/auth/login` verifica el correo y la contraseña con **bcrypt** y responde un **JWT firmado (HS256)** con `sub` (id) y `rol`. Expira en `JWT_EXPIRES_IN` (1 hora por defecto).
+2. La página guarda el token en `sessionStorage`: cada pestaña tiene su sesión, y cerrar la pestaña la termina.
+3. Cada petición lleva `Authorization: Bearer <token>`.
+4. El middleware **`verificarToken`** valida firma, algoritmo y expiración. **`permitirRoles(...)`** autoriza por rol. Los controladores verifican la **propiedad del recurso**.
+5. Si el token expira o es inválido, la API responde **401** y la página pide iniciar sesión de nuevo con un mensaje claro.
+
+### Lista de la guía y dónde se cumple
+
+| Requisito de la guía | Implementación |
+|---|---|
+| Contraseñas con hash (bcrypt), nunca en texto plano | `models/Usuario.js` (`pre('save')`, costo 10; `select: false`) |
+| JWT con `sub` y `rol`, vida corta | `utils/jwt.js` (HS256, `JWT_EXPIRES_IN=1h`) |
+| Middleware `verificarToken` (401) | `middlewares/auth.middleware.js` ("Token no proporcionado", "Token inválido", "Token expirado") |
+| Middleware `permitirRoles` (403) | `middlewares/auth.middleware.js` y rutas: primero autenticar, después autorizar |
+| Propiedad del recurso | Horarios (solo su tutor los elimina), tutorías (solo sus participantes las cancelan), mensajes (solo se leen los propios), necesidades de accesibilidad (solo las ven sus tutores y la administración) |
+| No aceptar el rol libremente desde el registro | El esquema solo admite `estudiante` o `tutor`; **`admin` siempre se rechaza** (400). El primer administrador lo crea el *seed* |
+| Mensaje genérico en el login | "Credenciales inválidas" sin decir qué falló |
+| Límite de intentos de login y `helmet` | `middlewares/limites.js` (10 intentos fallidos cada 15 min) y `app.js` (CSP: solo scripts propios) |
+| CORS restringido (no `*`) | `app.js`: solo los orígenes de `CLIENT_URL` |
+| Validar y sanear entradas | `validaciones/esquemas.js` con **zod** |
+| No registrar tokens ni contraseñas en logs | `middlewares/errores.js` registra solo método, ruta y mensaje |
+| `.env` fuera del repositorio | `.gitignore` y `backend/.env.example` como plantilla |
+| OAuth con Google (Authorization Code) | `config/passport.js`: crea o vincula el usuario (solo si el correo está verificado) y emite el **mismo JWT** |
+| `state` contra CSRF en OAuth | Cookie `HttpOnly` + `SameSite=Lax` con un valor aleatorio que se compara al volver de Google |
+| Token de Google en el fragmento `#` | El callback redirige a `/#token=...`; la página lo guarda y lo borra de la barra con `history.replaceState` |
+| Ejercicio 2: cambio de contraseña | `PUT /api/auth/password` (exige la contraseña actual) y formulario en **Mi perfil** |
+| Ejercicio 6: pruebas con jest y supertest | `backend/tests/` (34 pruebas: casos 401, 403 y 200) |
+| Ejercicio 7: cambio de rol con token vigente | `verificarToken` consulta el usuario en la base de datos: suspender o cambiar el rol **aplica de inmediato** |
+
+### Endpoints
+
+| Método y ruta | Anónimo | Estudiante | Tutor | Admin |
+|---|---|---|---|---|
+| `POST /api/auth/registro`, `POST /api/auth/login` | ✅ | ✅ | ✅ | ✅ |
+| `GET /api/auth/perfil`, `PUT /api/auth/password` | ❌ 401 | ✅ | ✅ | ✅ |
+| `GET /api/auth/google` (si está configurado) | ✅ | ✅ | ✅ | ✅ |
+| `GET /api/usuarios?q=&rol=`, `GET /api/usuarios/:id`, `PUT /api/usuarios/me` | ❌ 401 | ✅ | ✅ | ✅ |
+| `GET /api/horarios/disponibles` | ❌ 401 | ✅ | ✅ | ✅ |
+| `GET /api/horarios/mios`, `POST /api/horarios` | ❌ 401 | ❌ 403 | ✅ | ❌ 403 |
+| `DELETE /api/horarios/:id` | ❌ 401 | ❌ 403 | ✅ solo los suyos | ❌ 403 |
+| `GET /api/tutorias` | ❌ 401 | ✅ las suyas | ✅ las suyas | ✅ todas |
+| `POST /api/tutorias` (agendar) | ❌ 401 | ✅ | ❌ 403 | ❌ 403 |
+| `PATCH /api/tutorias/:id/cancelar` | ❌ 401 | ✅ si participa | ✅ si participa | ✅ |
+| `PATCH /api/tutorias/:id/realizada` | ❌ 401 | ❌ 403 | ✅ si es su tutoría | ✅ |
+| `GET /api/mensajes/contactos`, `GET /api/mensajes/:id`, `POST /api/mensajes` | ❌ 401 | ✅ | ✅ | ✅ |
+| `GET /api/admin/estadisticas`, `GET /api/admin/usuarios`, `PATCH /api/admin/usuarios/:id/estado` | ❌ 401 | ❌ 403 | ❌ 403 | ✅ |
+
+### Probar con `curl`
+
+```bash
+# Inicio de sesión (copie el token de la respuesta)
+curl -X POST http://localhost:3000/api/auth/login -H "Content-Type: application/json" \
+  -d '{"email":"ana@eduinclusiva.co","password":"Demo1234"}'
+
+TOKEN="pegue_aqui_el_token"
+curl -i http://localhost:3000/api/auth/perfil                                    # 401 sin token
+curl -i http://localhost:3000/api/admin/usuarios -H "Authorization: Bearer $TOKEN" # 403 (Ana es estudiante)
+curl http://localhost:3000/api/horarios/disponibles -H "Authorization: Bearer $TOKEN" # 200
+```
+
+### Activar "Continuar con Google" (opcional)
+
+1. En [Google Cloud Console](https://console.cloud.google.com/) cree credenciales **OAuth, tipo Aplicación web**, como indica la sección 5.2 de la guía.
+2. Agregue los **URI de redirección autorizados**:
+   - `http://localhost:3000/api/auth/google/callback`
+   - `https://<su-servicio>.onrender.com/api/auth/google/callback` (cuando despliegue)
+3. Complete `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` y `GOOGLE_CALLBACK_URL` en `.env` (o en Render).
+
+El botón aparece solo cuando el servidor tiene las credenciales configuradas. Mientras la app esté en modo de prueba en Google, agregue los correos del equipo como **usuarios de prueba**. Las cuentas nuevas creadas con Google empiezan como estudiantes.
+
+---
+
+## Despliegue recomendado: Render + MongoDB Atlas (ambos gratis)
+
+| Pieza | Servicio | Por qué |
+|---|---|---|
+| API + página | **Render**, Web Service gratuito | Ejecuta Node.js sin tarjeta de crédito, da HTTPS y una URL `onrender.com`, y despliega solo con cada `git push` |
+| Base de datos | **MongoDB Atlas**, clúster gratuito (512 MB) | Es la base de datos de la guía del curso. Es persistente y no expira |
+
+### Pasos
+
+1. **MongoDB Atlas**
+   1. Cree un clúster gratuito.
+   2. Cree un usuario de base de datos.
+   3. En **Network Access** permita `0.0.0.0/0`, porque Render no tiene IP fija en el plan gratuito.
+   4. Copie la cadena `mongodb+srv://...` y agregue `/eduinclusiva` antes del `?`.
+2. **GitHub**: suba el repositorio con este contenido. El `.env` no se sube.
+3. **Render**
+   1. Entre a **New → Blueprint** y elija el repositorio `EduInclusiva`: Render lee `render.yaml`.
+   2. Pegue `MONGODB_URI` cuando la pida. `JWT_SECRET` se genera solo.
+   3. Si no usa Google, deje vacíos los campos de Google.
+4. Abra la URL `https://<su-servicio>.onrender.com`. La primera vez se cargan las cuentas de demostración.
+
+Si prefiere configurarlo a mano (**New → Web Service**):
+
+| Campo | Valor |
+|---|---|
+| Build Command | `npm ci --omit=dev --prefix backend` |
+| Start Command | `npm start --prefix backend` |
+| Variables de entorno | Las mismas de `render.yaml` |
+
+**Tenga en cuenta (plan gratuito):**
+- **Pausa por inactividad:** el servicio se duerme tras 15 minutos sin visitas, y la primera visita después tarda cerca de un minuto. Abra la página unos minutos antes de presentarla.
+- **Archivos:** el disco de Render se borra al reiniciar. Por eso los datos van en Atlas y nunca en archivos locales.
+
+---
+
+## Pruebas automáticas
+
+```bash
+# 1) API: 34 pruebas con jest + supertest (401/403/200, propiedad, reservas simultáneas, OAuth state...)
+cd backend
+npm test        # usa MONGODB_URI_TEST si existe; si no, levanta un MongoDB en memoria
+
+# 2) Accesibilidad y flujos en el navegador (Python + Playwright + axe-core)
+#    Con la API corriendo así:  PERMITIR_REINICIO_PRUEBAS=true LOGIN_RATE_LIMIT=10000 npm start
+pip install playwright && playwright install chromium
+cd pruebas && npm install && cd ..
+python pruebas/auditoria_axe.py               # WCAG 2.2 A/AA con axe-core: 0 violaciones
+python pruebas/orden_tabulacion.py            # orden lógico del tabulador en todas las vistas
+python pruebas/enlaces_de_salto.py            # enlaces de salto y panel de ajustes
+python pruebas/pruebas_funcionales.py         # teclado, foco, contraseña accesible, reflow a 320 px, menú móvil
+python pruebas/pruebas_pestanas_y_busqueda.py # tutor/estudiante en pestañas, reservas simultáneas, sesión expirada
+node pruebas/contraste.js                     # contraste de la paleta
+```
+
+| Prueba | Resultado |
+|---|---|
+| API con jest + supertest | 34 de 34 |
+| axe-core en todas las vistas y roles, en modo normal y alto contraste | 0 violaciones |
+| Extremo a extremo con la API real (pestañas, buscador, mensajes en vivo, suspensión, token inválido) | 24 de 24 |
+| Teclado, foco, contraseña accesible, reflow y menú móvil | 35 de 35 |
+| Orden de tabulación (18 recorridos: 9 vistas en computador y 9 en celular) | 18 de 18 |
+
+---
 
 ## Estructura del proyecto
 
 ```
-frontend/             Cliente conectado a la API; Express lo sirve en producción
-backend/              API REST, JWT, roles, MongoDB, OAuth opcional y pruebas Jest
-pruebas/              Pruebas de accesibilidad y flujos con Playwright
-index.html, app.js     Entrega reciente, conservada en la raíz
-Contraste.js          Comprobador de contraste de la entrega reciente
-Pruebas_funcionales   Pruebas funcionales de la entrega reciente
-CAMBIOS.md            Historial de la entrega reciente
+frontend/               Cliente web accesible
+  index.html            Estructura semántica de todas las vistas
+  css/styles.css        Estilos (contraste verificado, foco visible, diseño adaptable)
+  js/app.js             Rutas, sesión con JWT, llamadas a la API
+  img/                  Ilustración y favicon
+backend/                API REST (estructura de la guía del curso)
+  src/app.js            Express: helmet, CORS, límites, rutas, sirve frontend/
+  src/server.js         Conexión a MongoDB y arranque
+  src/config/           entorno (.env y zona horaria), db, passport (Google)
+  src/controllers/      auth, usuarios, horarios, tutorias, mensajes, admin
+  src/middlewares/      auth (verificarToken, permitirRoles), validar, limites, errores
+  src/models/           Usuario, Horario, Tutoria, Mensaje (Mongoose)
+  src/routes/           Rutas de cada recurso
+  src/utils/            jwt, fechas, seed (datos de demostración)
+  src/validaciones/     Esquemas zod
+  tests/                Pruebas jest + supertest
+  .env.example          Plantilla de variables de entorno
+pruebas/                Pruebas de accesibilidad y extremo a extremo (Playwright)
+render.yaml             Despliegue en Render
+CAMBIOS.md              Historial de versiones
 ```
-
-El cliente integrado está en `frontend/`; los archivos recientes en la raíz se conservan sin reemplazar. Para ejecutar la aplicación con autenticación usa el servidor Express, no un servidor estático.
-
-**Cambios respecto al código base:** se mantuvieron las secciones, el diseño de menú lateral y la paleta índigo, y se separó el código en HTML, CSS y JS. Se reemplazó Tailwind por CDN por una hoja de estilos propia para controlar contraste, foco y tamaños, y para que la página funcione sin conexión. El menú del código base desaparecía en celulares (`hidden md:flex`); ahora hay un botón **Menú** accesible.
 
 ---
 
@@ -95,7 +260,7 @@ El cliente integrado está en `frontend/`; los archivos recientes en la raíz se
 | 1.3.3 Características sensoriales | A | Las instrucciones no dependen de la forma, el color ni la posición. |
 | 1.3.5 Propósito de los campos | AA | `autocomplete="name"`, `email`, `current-password` y `new-password`. |
 | 1.4.1 Uso del color | A | Los estados ("Activo", "Cancelada", errores) usan icono y texto además del color; la vista actual del menú se marca con fondo, borde y negrita. |
-| 1.4.3 Contraste mínimo | AA | Todo el texto supera 4.5:1 (la mayoría más de 7:1). Ver `tests/contraste.js`. |
+| 1.4.3 Contraste mínimo | AA | Todo el texto supera 4.5:1 (la mayoría más de 7:1). Ver `pruebas/contraste.js`. |
 | 1.4.4 Cambio de tamaño del texto | AA | Unidades `rem` y ajuste de **tamaño de texto** (normal, grande y muy grande) en el panel **Accesibilidad**. Funciona con zoom del 200 %. |
 | 1.4.10 Reflow | AA | Diseño adaptable sin desplazamiento horizontal a 320 px. Las tablas se desplazan dentro de su propio contenedor. |
 | 1.4.11 Contraste de componentes | AA | Bordes de campos con 4.8:1 e indicador de foco con más de 9:1. |
@@ -123,24 +288,13 @@ El cliente integrado está en `frontend/`; los archivos recientes en la raíz se
 | 2.5.7 Movimientos de arrastre | AA | Ninguna función requiere arrastrar. |
 | 2.5.8 Tamaño del objetivo | AA | Botones, enlaces del menú y opciones de al menos 44 × 44 px. |
 
-### Además (Comprensible y Robusto)
+### Además (avance de los principios Comprensible y Robusto)
 
-`lang="es"`, mensajes de error claros con resumen enlazado, `aria-invalid` y `aria-describedby`, confirmación antes de acciones importantes, autenticación accesible que permite pegar, autocompletar y mostrar la contraseña, mensajes de estado con `role="status"`, conversación con `role="log"` y HTML válido.
+`lang="es"`, mensajes de error claros con resumen enlazado, `aria-invalid` y `aria-describedby`, confirmación antes de acciones importantes, autenticación que permite pegar la contraseña y mostrarla, mensajes de estado con `role="status"`, conversación con `role="log"` y HTML válido. Para la próxima entrega se pueden documentar y completar formalmente.
 
 ---
 
-## Cómo se verificó
-
-| Prueba | Resultado |
-|---|---|
-| **axe-core** (WCAG 2.0, 2.1 y 2.2 A/AA + buenas prácticas) en todas las vistas, con cada rol, en modo normal y en alto contraste, con errores de formulario visibles y con diálogos abiertos | **0 violaciones** |
-| Contraste de la paleta (`node pruebas/contraste.js`, `node Contraste.js`) | Comprobado por ambos scripts |
-| Navegación solo con teclado (skip link, menú, iniciar sesión, agendar, Escape en diálogos y menús, regreso del foco) | Correcta |
-| Orden de tabulación en todas las vistas y roles, en computador (1440 px) y celular (375 px): `pruebas/orden_tabulacion.py` | 20 de 20 recorridos en orden lógico |
-| Reflow a 320 px y zoom del 200 % (640 px) | Sin desplazamiento horizontal |
-| Validación de HTML (html-validate) | Sin errores de sintaxis |
-
-### Prueba manual sugerida (lista de verificación de la guía)
+### Prueba manual sugerida
 
 1. Recarga la página y presiona **Tab**: debe aparecer "Saltar al contenido principal".
 2. Navega por todo el sitio solo con **Tab, Shift + Tab, Enter, Espacio y Escape**.
@@ -149,24 +303,11 @@ El cliente integrado está en `frontend/`; los archivos recientes en la raíz se
 5. Prueba con un lector de pantalla (NVDA en Windows o VoiceOver en Mac): al agendar debe anunciarse "Tutoría agendada…".
 6. Ejecuta **Lighthouse** o **WAVE** desde el navegador.
 
-### Ejecutar las pruebas automáticas
+---
 
-```bash
-pip install playwright && playwright install chromium
-cd pruebas && npm install && cd ..
-cd backend && npm install && npm test && cd ..
-# Para las pruebas de navegador, activa PERMITIR_REINICIO_PRUEBAS=true y LOGIN_RATE_LIMIT=10000
-# solo en backend/.env local; luego inicia en otra terminal: cd backend && npm run dev
-python pruebas/auditoria_axe.py
-python pruebas/orden_tabulacion.py
-python pruebas/enlaces_de_salto.py
-python pruebas/pruebas_funcionales.py
-python pruebas/pruebas_pestanas_y_busqueda.py
-node pruebas/contraste.js
-node Contraste.js
-```
+## Limitaciones y próximos pasos
 
-## Limitaciones conocidas (para próximas entregas)
-
-- Google OAuth requiere configurar sus variables en `backend/.env`; el inicio con correo y contraseña funciona sin Google.
-- La mensajería consulta periódicamente la API mientras la conversación está abierta.
+- **Token en `sessionStorage`:** es aceptable en un contexto académico, como dice la guía. En producción se prefiere una cookie `HttpOnly` + `Secure` + `SameSite` (ejercicio 4 de la guía).
+- **Sin refresh tokens:** el token dura 1 hora y luego se pide iniciar sesión de nuevo (ejercicio 3).
+- **Mensajería por consulta periódica:** se revisa cada 5 segundos, no en tiempo real con WebSockets.
+- **Tutores registrados con Google:** el administrador aún no tiene una opción en el panel para cambiarles el rol; hoy se hace en la base de datos.

@@ -1,8 +1,53 @@
 # Historial de cambios — EduInclusiva
 
-Registro de todo lo desarrollado sobre el código base del repositorio
-`Proyecto-a-la-Web`, siguiendo la guía de accesibilidad del curso
-(`dfloaizab/WebProgramming/2025A/Unidad3/Accesibility`).
+Registro de todo lo desarrollado en EduInclusiva (repositorio `arquero01/EduInclusiva`,
+que continúa el código base de `Proyecto-a-la-Web`), siguiendo las guías del curso de
+accesibilidad (`2025A/Unidad3/Accesibility`) y de autenticación (`2026B/Unidad 3/Auth_JWT_OAuth.md`).
+
+## Versión 2.1 — Integración del equipo y orden del repositorio
+- **Autenticación accesible (WCAG 2.2, 3.3.8)**, aporte de Juan Marmolejo:
+  - texto de ayuda en el inicio de sesión que indica que se puede pegar o autocompletar la contraseña;
+  - pruebas de autocompletado, de pegado desde el portapapeles y del botón Mostrar contraseña;
+  - sección nueva en el README.
+- `.gitignore` ampliado: `backend/data/` y archivos `__pycache__` de Python.
+- **Orden del repositorio:**
+  - se quitaron de la raíz `app.js`, `index.html`, `Contraste.js` y `Pruebas_funcionales`. Eran copias de la versión 1, cuando los datos vivían en el navegador; su versión vigente está en `frontend/` y `pruebas/`;
+  - el README recupera las secciones de la versión 2.0 (endpoints, autenticación según la guía, despliegue en Render + Atlas) y suma las instrucciones para PowerShell.
+
+## Versión 2.0 — API con autenticación JWT y despliegue
+Basada en la guía del curso `2026B/Unidad 3/Auth_JWT_OAuth.md`.
+
+- **Nueva API REST** en `backend/`:
+  - Node.js, Express 5, MongoDB con Mongoose;
+  - misma estructura de carpetas que la guía (`config`, `controllers`, `middlewares`, `models`, `routes`, `utils`).
+- **Autenticación:**
+  - registro e inicio de sesión con **bcrypt** y **JWT** (HS256, 1 hora);
+  - middleware `verificarToken` con 401 y los mensajes de la guía.
+- **Autorización:**
+  - `permitirRoles` (403) para estudiante, tutor y admin;
+  - verificación de **propiedad del recurso** en horarios, tutorías, mensajes y datos de accesibilidad.
+- **OAuth 2.0 con Google** (opcional, con Passport):
+  - parámetro `state` en una cookie `HttpOnly` contra CSRF;
+  - el token viaja en el fragmento `#`;
+  - se vincula una cuenta existente solo si Google verificó el correo.
+- **Seguridad:**
+  - `helmet` (CSP: solo scripts propios);
+  - límite de intentos de login con `express-rate-limit`;
+  - CORS restringido, validación con `zod`;
+  - mensajes genéricos en el login;
+  - el rol `admin` nunca se acepta en el registro;
+  - sin tokens ni contraseñas en los logs.
+- **Mitigación del ejercicio 7:** el middleware consulta al usuario en cada petición, así que suspender una cuenta o cambiarle el rol aplica de inmediato.
+- **Ejercicio 2:** cambio de contraseña (`PUT /api/auth/password`) con formulario accesible en Mi perfil.
+- **Ejercicio 6:** 34 pruebas con **jest + supertest** (401/403/200, propiedad, reservas simultáneas, token expirado o alterado, `alg: none`, CORS, helmet, flujo de Google).
+- **Reservas atómicas:** si dos estudiantes reservan a la vez, solo uno obtiene el horario y el otro recibe un aviso claro.
+- **Frontend conectado a la API**, conservando toda la accesibilidad:
+  - el token va en `Authorization: Bearer`;
+  - si la sesión expira o la cuenta se suspende, se avisa y se vuelve al inicio de sesión;
+  - la mensajería consulta mensajes nuevos cada 5 segundos.
+- **Ahora los datos se comparten entre computadores**, porque viven en MongoDB y no en el navegador.
+- **Despliegue:** `render.yaml` para Render (plan gratuito) + MongoDB Atlas (clúster gratuito), con `backend/.env.example` y `.gitignore`.
+- **Reorganización:** el frontend pasó a `frontend/` y las pruebas de accesibilidad a `pruebas/`; estas ahora reinician los datos por la API.
 
 ## Versión 1.3 — Orden de tabulación lógico
 - El encabezado pasó a ocupar todo el ancho, con la marca a la izquierda. Así el orden visual coincide con el orden del HTML y del tabulador: **enlaces de salto → encabezado → menú → contenido → pie de página**.
