@@ -165,9 +165,10 @@
                                 <div class="field">
                                     <label for="login-password">Contraseña <span class="req">(obligatorio)</span></label>
                                     <div class="password">
-                                        <input type="password" id="login-password" name="password" autocomplete="current-password" required aria-describedby="login-password-error">
+                                        <input type="password" id="login-password" name="password" autocomplete="current-password" required aria-describedby="login-password-ayuda login-password-error">
                                         <button type="button" class="btn btn--secondary btn--small js-toggle-password" data-target="login-password" aria-pressed="false">Mostrar contraseña</button>
                                     </div>
+                                    <p class="field__hint" id="login-password-ayuda">Puedes usar el gestor de contraseñas del navegador, pegar tu contraseña o mostrarla antes de enviarla.</p>
                                     <p class="field__error" id="login-password-error" hidden></p>
                                 </div>
                                 <button type="submit" class="btn btn--primary btn--block">Ingresar</button>

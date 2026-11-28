@@ -3,18 +3,30 @@
 **ODS:** 4 (Educación de calidad) y 10 (Reducción de las desigualdades): igualdad y acceso a la educación.
 
 Plataforma web que conecta estudiantes con tutores voluntarios para agendar tutorías accesibles.
-**Primera entrega:** la página cumple dos de los principios fundamentales de las pautas **WCAG 2.2 (POUR)**: **Perceptible** y **Operable**, siguiendo la guía de accesibilidad del curso.
+La aplicación integrada usa una interfaz accesible, una API REST con autenticación y autorización, y MongoDB. La implementación conserva también los archivos de la entrega reciente en la raíz (`app.js`, `Contraste.js`, `index.html` y `Pruebas_funcionales`).
 
 ---
 
 ## Cómo ejecutarla
 
-No requiere instalación ni dependencias. Puedes:
+Requisitos: Node.js 20 o superior y MongoDB (local o Atlas).
 
-- Abrir `index.html` directamente en el navegador, o
-- Servir la carpeta, por ejemplo con `python -m http.server 8000`, y entrar a `http://localhost:8000`.
+```bash
+cd backend
+cp .env.example .env
+npm install
+npm run dev
+```
 
-Los datos se guardan en el navegador (`localStorage`) para simular el backend en esta entrega.
+En Windows PowerShell, usa `Copy-Item .env.example .env` y `npm.cmd install` / `npm.cmd run dev` para crear el archivo de entorno e iniciar el servidor. Configura `MONGODB_URI` y `JWT_SECRET` en `backend/.env`.
+
+Abre http://localhost:3000. Express sirve `frontend/` y la API bajo `/api`, así que la interfaz autenticada y el backend usan el mismo origen. `backend/.env` y la base de datos local nunca se incluyen en el repositorio.
+
+Para generar un secreto JWT:
+
+```bash
+node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"
+```
 
 ### Cuentas de demostración (contraseña: `Demo1234`)
 
@@ -24,7 +36,15 @@ Los datos se guardan en el navegador (`localStorage`) para simular el backend en
 | Tutor | `carlos@eduinclusiva.co` |
 | Administrador | `admin@eduinclusiva.co` |
 
-También se puede crear una cuenta nueva desde **Ingresar o registrarse**.
+También se puede crear una cuenta nueva desde **Ingresar o registrarse**. Los datos se guardan en MongoDB; `sessionStorage` solo conserva el token de sesión en la pestaña actual.
+
+## Autenticación accesible (WCAG 2.2, 3.3.8)
+
+- El inicio de sesión usa correo y contraseña sin CAPTCHA ni pruebas de memoria o reconocimiento.
+- Los campos usan `autocomplete="email"`, `current-password` y `new-password`; no se bloquea pegar ni usar gestores de contraseñas.
+- Los botones **Mostrar contraseña** permiten revisar lo escrito y comunican su estado con `aria-pressed`.
+- El formulario explica que se puede pegar o autocompletar la contraseña; los errores se anuncian y se asocian a sus campos.
+- El servidor almacena contraseñas con bcrypt, entrega JWT de duración limitada, limita intentos de inicio de sesión y protege las rutas según rol.
 
 ---
 
@@ -48,15 +68,16 @@ El menú muestra solo las vistas permitidas para cada rol.
 ## Estructura del proyecto
 
 ```
-index.html          Estructura semántica de todas las vistas
-css/styles.css      Estilos (paleta con contraste verificado, foco visible, diseño adaptable)
-js/app.js           Lógica: rutas, sesión, formularios y datos de ejemplo
-img/tutoria.svg     Ilustración de la portada (con texto alternativo)
-img/favicon.svg     Icono del sitio
-tests/contraste.js  Verificación de contraste de la paleta: node tests/contraste.js
-tests/*.py          Pruebas automáticas (axe, teclado, orden de tabulación, pestañas, búsqueda)
-CAMBIOS.md          Historial de todo lo desarrollado
+frontend/             Cliente conectado a la API; Express lo sirve en producción
+backend/              API REST, JWT, roles, MongoDB, OAuth opcional y pruebas Jest
+pruebas/              Pruebas de accesibilidad y flujos con Playwright
+index.html, app.js     Entrega reciente, conservada en la raíz
+Contraste.js          Comprobador de contraste de la entrega reciente
+Pruebas_funcionales   Pruebas funcionales de la entrega reciente
+CAMBIOS.md            Historial de la entrega reciente
 ```
+
+El cliente integrado está en `frontend/`; los archivos recientes en la raíz se conservan sin reemplazar. Para ejecutar la aplicación con autenticación usa el servidor Express, no un servidor estático.
 
 **Cambios respecto al código base:** se mantuvieron las secciones, el diseño de menú lateral y la paleta índigo, y se separó el código en HTML, CSS y JS. Se reemplazó Tailwind por CDN por una hoja de estilos propia para controlar contraste, foco y tamaños, y para que la página funcione sin conexión. El menú del código base desaparecía en celulares (`hidden md:flex`); ahora hay un botón **Menú** accesible.
 
@@ -102,9 +123,9 @@ CAMBIOS.md          Historial de todo lo desarrollado
 | 2.5.7 Movimientos de arrastre | AA | Ninguna función requiere arrastrar. |
 | 2.5.8 Tamaño del objetivo | AA | Botones, enlaces del menú y opciones de al menos 44 × 44 px. |
 
-### Además (avance de los principios Comprensible y Robusto)
+### Además (Comprensible y Robusto)
 
-`lang="es"`, mensajes de error claros con resumen enlazado, `aria-invalid` y `aria-describedby`, confirmación antes de acciones importantes, autenticación que permite pegar la contraseña y mostrarla, mensajes de estado con `role="status"`, conversación con `role="log"` y HTML válido. Para la próxima entrega se pueden documentar y completar formalmente.
+`lang="es"`, mensajes de error claros con resumen enlazado, `aria-invalid` y `aria-describedby`, confirmación antes de acciones importantes, autenticación accesible que permite pegar, autocompletar y mostrar la contraseña, mensajes de estado con `role="status"`, conversación con `role="log"` y HTML válido.
 
 ---
 
@@ -113,9 +134,9 @@ CAMBIOS.md          Historial de todo lo desarrollado
 | Prueba | Resultado |
 |---|---|
 | **axe-core** (WCAG 2.0, 2.1 y 2.2 A/AA + buenas prácticas) en todas las vistas, con cada rol, en modo normal y en alto contraste, con errores de formulario visibles y con diálogos abiertos | **0 violaciones** |
-| Contraste de la paleta (`node tests/contraste.js`) | 18 de 18 combinaciones cumplen |
+| Contraste de la paleta (`node pruebas/contraste.js`, `node Contraste.js`) | Comprobado por ambos scripts |
 | Navegación solo con teclado (skip link, menú, iniciar sesión, agendar, Escape en diálogos y menús, regreso del foco) | Correcta |
-| Orden de tabulación en todas las vistas y roles, en computador (1440 px) y celular (375 px): `tests/orden_tabulacion.py` | 20 de 20 recorridos en orden lógico |
+| Orden de tabulación en todas las vistas y roles, en computador (1440 px) y celular (375 px): `pruebas/orden_tabulacion.py` | 20 de 20 recorridos en orden lógico |
 | Reflow a 320 px y zoom del 200 % (640 px) | Sin desplazamiento horizontal |
 | Validación de HTML (html-validate) | Sin errores de sintaxis |
 
@@ -132,17 +153,20 @@ CAMBIOS.md          Historial de todo lo desarrollado
 
 ```bash
 pip install playwright && playwright install chromium
-cd tests && npm install && cd ..
-python -m http.server 8000 &          # en otra terminal si prefieres
-python tests/auditoria_axe.py           # accesibilidad WCAG con axe-core
-python tests/orden_tabulacion.py        # orden lógico del tabulador
-python tests/enlaces_de_salto.py        # enlaces de salto y panel de ajustes
-python tests/pruebas_funcionales.py     # flujos con teclado, reflow y foco
-python tests/pruebas_pestanas_y_busqueda.py  # tutor y estudiante en pestañas + buscador
-node tests/contraste.js                 # contraste de la paleta
+cd pruebas && npm install && cd ..
+cd backend && npm install && npm test && cd ..
+# Para las pruebas de navegador, activa PERMITIR_REINICIO_PRUEBAS=true y LOGIN_RATE_LIMIT=10000
+# solo en backend/.env local; luego inicia en otra terminal: cd backend && npm run dev
+python pruebas/auditoria_axe.py
+python pruebas/orden_tabulacion.py
+python pruebas/enlaces_de_salto.py
+python pruebas/pruebas_funcionales.py
+python pruebas/pruebas_pestanas_y_busqueda.py
+node pruebas/contraste.js
+node Contraste.js
 ```
 
 ## Limitaciones conocidas (para próximas entregas)
 
-- No hay backend: los datos y las contraseñas viven en el navegador solo para la demostración. Por eso se comparten entre pestañas del mismo navegador, pero **no** entre computadores o navegadores distintos. En producción la autenticación debe hacerse en el servidor y las contraseñas deben guardarse cifradas.
-- La mensajería no es en tiempo real.
+- Google OAuth requiere configurar sus variables en `backend/.env`; el inicio con correo y contraseña funciona sin Google.
+- La mensajería consulta periódicamente la API mientras la conversación está abierta.
