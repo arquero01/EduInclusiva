@@ -147,3 +147,49 @@ describe('Reglas de negocio y seguridad', () => {
     expect(ajeno.headers['access-control-allow-origin']).toBeUndefined();
   });
 });
+
+describe('CRUD de la entidad principal: Horario (A1–A5)', () => {
+  const deCarlos = async () => Horario.findOne({ tutor: (await Usuario.findOne({ email: 'carlos@eduinclusiva.co' }))._id, estado: 'disponible' });
+
+  test('A1: listar horarios disponibles (200) y sin token (401)', async () => {
+    expect((await request(app).get('/api/horarios/disponibles')).status).toBe(401);
+    const r = await request(app).get('/api/horarios/disponibles').set(como('ana'));
+    expect(r.status).toBe(200);
+    expect(r.body.length).toBeGreaterThan(0);
+  });
+
+  test('A2: consultar el detalle (200), id inexistente (404) e id mal formado (404)', async () => {
+    const h = await deCarlos();
+    const r = await request(app).get(`/api/horarios/${h.id}`).set(como('ana'));
+    expect(r.status).toBe(200);
+    expect(r.body).toMatchObject({ id: h.id, materia: h.materia, tutor: { nombre: 'Carlos Mendoza' } });
+    expect((await request(app).get('/api/horarios/507f1f77bcf86cd799439011').set(como('ana'))).status).toBe(404);
+    expect((await request(app).get('/api/horarios/abc').set(como('ana'))).status).toBe(404);
+  });
+
+  test('A4: modificar — 401 sin token, 403 estudiante, 403 otro tutor, 200 el dueño', async () => {
+    const h = await deCarlos();
+    const cambios = { materia: 'Álgebra', fecha: isoHoy(4), hora: '07:30', duracion: 90, modalidad: 'Presencial' };
+    expect((await request(app).put(`/api/horarios/${h.id}`).send(cambios)).status).toBe(401);
+    expect((await request(app).put(`/api/horarios/${h.id}`).set(como('ana')).send(cambios)).status).toBe(403);
+    expect((await request(app).put(`/api/horarios/${h.id}`).set(como('sofia')).send(cambios)).status).toBe(403);
+    const r = await request(app).put(`/api/horarios/${h.id}`).set(como('carlos')).send(cambios);
+    expect(r.status).toBe(200);
+    expect(r.body).toMatchObject(cambios);
+  });
+
+  test('A4: valida los datos (400) y no permite modificar un horario reservado (409)', async () => {
+    const h = await deCarlos();
+    const invalido = await request(app).put(`/api/horarios/${h.id}`).set(como('carlos')).send({ materia: 'X', fecha: 'mañana', hora: '25:00' });
+    expect(invalido.status).toBe(400);
+    await request(app).post('/api/tutorias').set(como('ana')).send({ horarioId: h.id });
+    const reservado = await request(app).put(`/api/horarios/${h.id}`).set(como('carlos')).send({ ...nuevoHorario });
+    expect(reservado.status).toBe(409);
+  });
+
+  test('A5: eliminar (204) y luego el detalle responde 404', async () => {
+    const h = await deCarlos();
+    expect((await request(app).delete(`/api/horarios/${h.id}`).set(como('carlos'))).status).toBe(204);
+    expect((await request(app).get(`/api/horarios/${h.id}`).set(como('carlos'))).status).toBe(404);
+  });
+});

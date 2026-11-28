@@ -301,6 +301,7 @@ main { padding: 1.5rem 2rem; flex: 1; width: 100%; }
 .btn--light:hover { background: var(--c-primary-soft); color: var(--c-primary-dark); }
 .btn--small { min-height: 2.75rem; padding: 0.375rem 0.75rem; font-size: 0.9375rem; }
 .btn--block { width: 100%; }
+.btn--block + .btn--block { margin-top: 0.75rem; }
 .btn[disabled] { opacity: 1; cursor: not-allowed; background: var(--c-border-soft); color: #374151; border-color: transparent; }
 
 .hero {

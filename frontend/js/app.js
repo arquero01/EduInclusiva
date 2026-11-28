@@ -703,13 +703,46 @@
                 h('td', {}, s.modalidad),
                 h('td', {}, badge(...BADGE_SLOT[s.estado]), s.estudiante ? h('div', { class: 'muted' }, 'con ' + s.estudiante) : null),
                 h('td', { class: 'acciones' }, s.estado === 'disponible'
-                    ? h('button', { type: 'button', class: 'btn btn--danger btn--small', onclick: () => eliminarHorario(s) }, 'Eliminar', srOnly(' horario de ' + descripcion))
-                    : h('span', { class: 'muted' }, 'Reservado', srOnly(': no se puede eliminar')))
+                    ? [h('button', { type: 'button', class: 'btn btn--secondary btn--small', onclick: () => editarHorario(s) }, 'Editar', srOnly(' horario de ' + descripcion)),
+                        h('button', { type: 'button', class: 'btn btn--danger btn--small', onclick: () => eliminarHorario(s) }, 'Eliminar', srOnly(' horario de ' + descripcion))]
+                    : h('span', { class: 'muted' }, 'Reservado', srOnly(': no se puede modificar ni eliminar')))
             );
         }));
         $('#slots-vacio').hidden = mios.length > 0;
         tbody.closest('.table-wrap').hidden = mios.length === 0;
     }
+
+    /* A4: modificar un horario. El mismo formulario pasa a modo edición. */
+    let horarioEditando = null;
+
+    function editarHorario(s) {
+        horarioEditando = s;
+        const form = $('#form-slot');
+        limpiarErrores(form);
+        $('#slot-materia').value = s.materia;
+        $('#slot-fecha').value = s.fecha;
+        $('#slot-hora').value = s.hora;
+        $('#slot-duracion').value = String(s.duracion);
+        $$('input[name="modalidad"]', form).forEach((r) => { r.checked = r.value === s.modalidad; });
+        $('#titulo-form-slot').textContent = 'Editar horario';
+        $('#btn-guardar-slot').textContent = 'Guardar cambios';
+        $('#btn-cancelar-edicion').hidden = false;
+        $('#slot-materia').focus();
+        setStatus(`Editando el horario de ${s.materia} del ${fmtFechaHora(s.fecha, s.hora)}. Cambia los datos y elige Guardar cambios.`, 'info');
+    }
+
+    function salirDeEdicion({ enfocarTabla = false } = {}) {
+        horarioEditando = null;
+        $('#titulo-form-slot').textContent = 'Publicar un horario';
+        $('#btn-guardar-slot').textContent = 'Publicar horario';
+        $('#btn-cancelar-edicion').hidden = true;
+        $('#slot-materia').value = '';
+        $('#slot-fecha').value = '';
+        $('#slot-hora').value = '';
+        limpiarErrores($('#form-slot'));
+        if (enfocarTabla) enfocar('#titulo-mis-slots');
+    }
+    $('#btn-cancelar-edicion').addEventListener('click', () => { salirDeEdicion(); clearStatus(); $('#slot-materia').focus(); });
 
     async function eliminarHorario(s) {
         const ok = await confirmar({
@@ -745,16 +778,23 @@
         if (!mostrarErrores(form, errores)) return;
 
         enviando(form, async () => {
+            const datos = { materia, fecha, hora, duracion: Number($('#slot-duracion').value), modalidad: $('input[name="modalidad"]:checked', form).value };
             try {
-                await api('/horarios', {
-                    metodo: 'POST',
-                    datos: { materia, fecha, hora, duracion: Number($('#slot-duracion').value), modalidad: $('input[name="modalidad"]:checked', form).value }
-                });
-                $('#slot-fecha').value = '';
-                $('#slot-hora').value = '';
-                await renderDisponibilidad();
-                setStatus(`Horario publicado: ${materia}, ${fmtFechaHora(fecha, hora)}.`, 'exito');
+                if (horarioEditando) {
+                    await api('/horarios/' + horarioEditando.id, { metodo: 'PUT', datos });   // A4
+                    salirDeEdicion();
+                    await renderDisponibilidad();
+                    setStatus(`Horario actualizado: ${materia}, ${fmtFechaHora(fecha, hora)}.`, 'exito');
+                    enfocar('#titulo-mis-slots');
+                } else {
+                    await api('/horarios', { metodo: 'POST', datos });                        // A3
+                    $('#slot-fecha').value = '';
+                    $('#slot-hora').value = '';
+                    await renderDisponibilidad();
+                    setStatus(`Horario publicado: ${materia}, ${fmtFechaHora(fecha, hora)}.`, 'exito');
+                }
             } catch (error) {
+                if (horarioEditando && error.estado === 409 && !error.campo) { salirDeEdicion(); await renderDisponibilidad().catch(() => {}); }
                 mostrarErrorApi(form, error, { materia: 'slot-materia', fecha: 'slot-fecha', hora: 'slot-hora' });
             }
         });
@@ -819,6 +859,15 @@
     $('#filtro-modalidad').addEventListener('change', pintarDisponibles);
 
     async function agendar(s, despues = async () => { await renderAgendar(); enfocar('#titulo-proximas'); }) {
+        // A2: se consulta el detalle actualizado del horario antes de pedir confirmación
+        try {
+            s = await api('/horarios/' + s.id);
+        } catch (error) {
+            if (error.manejado) return;
+            await despues().catch(() => {});
+            setStatus(error.estado === 404 ? 'Ese horario ya no está disponible: otro estudiante lo reservó o el tutor lo eliminó.' : error.message, 'error');
+            return;
+        }
         const tutorNombre = s.tutor ? s.tutor.nombre : s.tutorNombre;
         const ok = await confirmar({
             titulo: 'Confirmar tutoría',

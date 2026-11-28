@@ -4,6 +4,23 @@ Registro de todo lo desarrollado en EduInclusiva (repositorio `arquero01/EduIncl
 que continúa el código base de `Proyecto-a-la-Web`), siguiendo las guías del curso de
 accesibilidad (`2025A/Unidad3/Accesibility`) y de autenticación (`2026B/Unidad 3/Auth_JWT_OAuth.md`).
 
+## Versión 2.2 — Entrega final (v1.0)
+Ajustes según las condiciones de la entrega final del curso.
+
+- **CRUD completo de la entidad principal (Horario de tutoría):**
+  - **A2:** consultar el detalle (`GET /api/horarios/:id`). El cliente lo usa antes de confirmar una reserva;
+  - **A4:** modificar (`PUT /api/horarios/:id`), con botón **Editar** en *Mi disponibilidad*. Solo puede hacerlo el tutor dueño (403 para otros) y solo si el horario no está reservado (409).
+- **Pruebas:** 5 pruebas nuevas del CRUD (A1–A5), con lo que el backend llega a 39 pruebas.
+- **Nueva carpeta `docs/`:**
+  - `lista-de-caracteristicas.md` (FDD con responsable, estado y trazabilidad);
+  - `modelo-general.md` (diagrama entidad-relación);
+  - `roles-y-permisos.md` (matriz por operación);
+  - `api.md` (endpoints con ejemplos).
+- **README completado:**
+  - integrantes y responsabilidades (trabajo repartido de forma equitativa);
+  - tecnologías y enlaces a la documentación;
+  - cómo se crea el primer administrador.
+
 ## Versión 2.1 — Integración del equipo y orden del repositorio
 - **Autenticación accesible (WCAG 2.2, 3.3.8)**, aporte de Juan Marmolejo:
   - texto de ayuda en el inicio de sesión que indica que se puede pegar o autocompletar la contraseña;

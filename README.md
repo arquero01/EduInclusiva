@@ -19,6 +19,41 @@ La misma API sirve la página, así que en producción hay **una sola URL** (sin
 
 ---
 
+## Integrantes y roles
+
+**Curso:** Programación Web, grupo POW03.
+
+| Integrante | GitHub | Responsabilidad principal |
+|---|---|---|
+| William Andrés Maltes León | [`arquero01`](https://github.com/arquero01) | Gestión de horarios de tutoría (CRUD A1–A5), agendamiento y accesibilidad de la interfaz |
+| Juan Marmolejo | [`juan-marmolejo`](https://github.com/juan-marmolejo) | Autenticación (B1–B4), integración del backend con MongoDB, perfil y administración de usuarios |
+| Juan Ruiz | [`reuiz20041177`](https://github.com/reuiz20041177) | Autorización por roles (C1–C3), lógica de vistas del cliente, mensajería y pruebas funcionales |
+
+**Reparto del trabajo:** el equipo se repartió el trabajo de forma **equitativa**. Cada integrante tuvo una responsabilidad principal, pero los tres trabajamos en el front-end y en el back-end, revisamos el código de los demás y conocemos el sistema completo. El detalle por característica está en [`docs/lista-de-caracteristicas.md`](docs/lista-de-caracteristicas.md).
+
+## Tecnologías
+
+| Capa | Tecnologías |
+|---|---|
+| Front-end | HTML5 semántico, CSS3 (diseño responsivo propio, sin frameworks), JavaScript con `fetch` asíncrono |
+| Back-end | Node.js 20+, Express 5, respuestas JSON |
+| Base de datos | MongoDB Atlas con Mongoose |
+| Autenticación | JWT (`jsonwebtoken`, HS256) con usuario y contraseña; contraseñas con `bcryptjs`. OAuth 2.0 con Google (Passport), opcional |
+| Seguridad | `helmet`, `cors`, `express-rate-limit`, validación con `zod`, variables de entorno con `dotenv` |
+| Pruebas | `jest` + `supertest` (API); Playwright + `axe-core` (accesibilidad y flujos) |
+
+## Documentación
+
+| Documento | Contenido |
+|---|---|
+| [`docs/lista-de-caracteristicas.md`](docs/lista-de-caracteristicas.md) | Lista FDD: identificador, nombre, conjunto, responsable, estado y trazabilidad al código |
+| [`docs/modelo-general.md`](docs/modelo-general.md) | Diagrama entidad-relación (Usuario, Horario, Tutoría, Mensaje) |
+| [`docs/roles-y-permisos.md`](docs/roles-y-permisos.md) | Matriz de roles por operación y dónde se aplica en el código |
+| [`docs/api.md`](docs/api.md) | Endpoints con método, ruta, autenticación, roles y ejemplos de petición y respuesta |
+| [`CAMBIOS.md`](CAMBIOS.md) | Bitácora de versiones y decisiones |
+
+---
+
 ## Cómo ejecutarla en su computador o en Codespaces
 
 Requisitos: **Node.js 20 o superior** y una base de datos **MongoDB** (recomendado: el clúster gratuito de MongoDB Atlas que ya usan en el curso).
@@ -52,6 +87,12 @@ node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"
 
 Para borrar todo y volver a cargarlas: `npm run seed` (dentro de `backend/`).
 
+### Cómo se crea el primer administrador
+
+El rol `admin` **nunca** se acepta en el registro: la API responde 400 si alguien lo envía. El primer administrador (`admin@eduinclusiva.co`) lo crea automáticamente el script de semilla (`backend/src/utils/seed.js`) cuando la base de datos está vacía, o al ejecutar `npm run seed`.
+
+Para convertir en administrador a otra cuenta, edite su documento en MongoDB Atlas (*Browse Collections → usuarios*) y cambie `rol` a `"admin"`. Como la API lee el rol desde la base de datos en cada petición, el cambio aplica de inmediato.
+
 ---
 
 ## Autenticación accesible (WCAG 2.2, criterio 3.3.8)
@@ -70,7 +111,7 @@ Para borrar todo y volver a cargarlas: `npm run seed` (dentro de `backend/`).
 |---|---|---|
 | 1 | Registro e inicio de sesión (estudiantes y tutores) | **Ingresar o registrarse**: correo y contraseña con JWT, o **Continuar con Google** |
 | 2 | Creación y edición de perfil académico | **Mi perfil académico**: nivel, materias, biografía, necesidades de accesibilidad y **cambio de contraseña** |
-| 3 | Publicación de disponibilidad horaria | **Mi disponibilidad** (tutor): publicar y eliminar horarios |
+| 3 | Publicación de disponibilidad horaria (**CRUD de la entidad principal**) | **Mi disponibilidad** (tutor): publicar, editar y eliminar horarios; el estudiante los lista y consulta su detalle al agendar |
 | 4 | Sistema básico de agendamiento de tutorías | **Agendar tutoría** (estudiante): filtros, confirmación y cancelación |
 | 5 | Sistema de mensajería interna simple | **Mensajes**: los mensajes nuevos llegan solos mientras la conversación está abierta |
 | 6 | Panel administrativo para gestión de usuarios | **Panel administrativo**: estadísticas, búsqueda, filtro por rol, suspender y reactivar |
@@ -111,7 +152,7 @@ El menú muestra solo las vistas de cada rol, pero **quien decide es la API**: a
 | `state` contra CSRF en OAuth | Cookie `HttpOnly` + `SameSite=Lax` con un valor aleatorio que se compara al volver de Google |
 | Token de Google en el fragmento `#` | El callback redirige a `/#token=...`; la página lo guarda y lo borra de la barra con `history.replaceState` |
 | Ejercicio 2: cambio de contraseña | `PUT /api/auth/password` (exige la contraseña actual) y formulario en **Mi perfil** |
-| Ejercicio 6: pruebas con jest y supertest | `backend/tests/` (34 pruebas: casos 401, 403 y 200) |
+| Ejercicio 6: pruebas con jest y supertest | `backend/tests/` (39 pruebas: casos 401, 403 y 200, y el CRUD completo) |
 | Ejercicio 7: cambio de rol con token vigente | `verificarToken` consulta el usuario en la base de datos: suspender o cambiar el rol **aplica de inmediato** |
 
 ### Endpoints
@@ -122,9 +163,10 @@ El menú muestra solo las vistas de cada rol, pero **quien decide es la API**: a
 | `GET /api/auth/perfil`, `PUT /api/auth/password` | ❌ 401 | ✅ | ✅ | ✅ |
 | `GET /api/auth/google` (si está configurado) | ✅ | ✅ | ✅ | ✅ |
 | `GET /api/usuarios?q=&rol=`, `GET /api/usuarios/:id`, `PUT /api/usuarios/me` | ❌ 401 | ✅ | ✅ | ✅ |
-| `GET /api/horarios/disponibles` | ❌ 401 | ✅ | ✅ | ✅ |
+| `GET /api/horarios/disponibles` (A1) | ❌ 401 | ✅ | ✅ | ✅ |
+| `GET /api/horarios/:id` (A2) | ❌ 401 | ✅ si está disponible | ✅ | ✅ |
 | `GET /api/horarios/mios`, `POST /api/horarios` | ❌ 401 | ❌ 403 | ✅ | ❌ 403 |
-| `DELETE /api/horarios/:id` | ❌ 401 | ❌ 403 | ✅ solo los suyos | ❌ 403 |
+| `PUT /api/horarios/:id` (A4), `DELETE /api/horarios/:id` (A5) | ❌ 401 | ❌ 403 | ✅ solo los suyos | ❌ 403 |
 | `GET /api/tutorias` | ❌ 401 | ✅ las suyas | ✅ las suyas | ✅ todas |
 | `POST /api/tutorias` (agendar) | ❌ 401 | ✅ | ❌ 403 | ❌ 403 |
 | `PATCH /api/tutorias/:id/cancelar` | ❌ 401 | ✅ si participa | ✅ si participa | ✅ |
@@ -195,7 +237,7 @@ Si prefiere configurarlo a mano (**New → Web Service**):
 ## Pruebas automáticas
 
 ```bash
-# 1) API: 34 pruebas con jest + supertest (401/403/200, propiedad, reservas simultáneas, OAuth state...)
+# 1) API: 39 pruebas con jest + supertest (401/403/200, propiedad, reservas simultáneas, OAuth state...)
 cd backend
 npm test        # usa MONGODB_URI_TEST si existe; si no, levanta un MongoDB en memoria
 
@@ -213,7 +255,7 @@ node pruebas/contraste.js                     # contraste de la paleta
 
 | Prueba | Resultado |
 |---|---|
-| API con jest + supertest | 34 de 34 |
+| API con jest + supertest | 39 de 39 |
 | axe-core en todas las vistas y roles, en modo normal y alto contraste | 0 violaciones |
 | Extremo a extremo con la API real (pestañas, buscador, mensajes en vivo, suspensión, token inválido) | 24 de 24 |
 | Teclado, foco, contraseña accesible, reflow y menú móvil | 35 de 35 |
@@ -241,6 +283,7 @@ backend/                API REST (estructura de la guía del curso)
   src/validaciones/     Esquemas zod
   tests/                Pruebas jest + supertest
   .env.example          Plantilla de variables de entorno
+docs/                   Lista FDD, modelo general, roles y permisos, API
 pruebas/                Pruebas de accesibilidad y extremo a extremo (Playwright)
 render.yaml             Despliegue en Render
 CAMBIOS.md              Historial de versiones
